@@ -1,4 +1,6 @@
-import { GoogleGenAI } from "@google/genai";
+import OpenAI from "openai";
+
+const MODEL_NAME = "gpt-4o-2024-08-06";
 
 export const config = {
   runtime: "nodejs",
@@ -23,9 +25,9 @@ export default {
       );
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
-      console.error("GEMINI_API_KEY is missing in environment");
+      console.error("OPENAI_API_KEY is missing in environment");
       return new Response(
         JSON.stringify({ error: "Server configuration error" }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -43,16 +45,20 @@ export default {
         );
       }
 
-      const ai = new GoogleGenAI({ apiKey });
-      const chat = ai.chats.create({
-        model: "gemini-2.0-flash",
-        config: {
-          ...(systemInstruction && { systemInstruction }),
-        },
+      const client = new OpenAI({
+        apiKey,
+        baseURL: "https://api.openai.com/v1",
       });
 
-      const response = await chat.sendMessage({ message });
-      const text = response.text ?? "";
+      const completion = await client.chat.completions.create({
+        model: MODEL_NAME,
+        messages: [
+          ...(systemInstruction ? [{ role: "system" as const, content: systemInstruction }] : []),
+          { role: "user", content: message },
+        ],
+      });
+
+      const text = completion.choices[0]?.message?.content ?? "";
 
       return new Response(JSON.stringify({ text }), {
         status: 200,
